@@ -14,6 +14,8 @@ use pz_classfile::static_init::descriptor_args;
 use pz_classfile::{load_class, ClassFile, Error, Jar, Result};
 
 pub const SANDBOX_CLASS: &str = "zombie/SandboxOptions";
+const CORE_CLASS: &str = "zombie/core/Core";
+const SERVER_CLASS: &str = "zombie/network/GameServer";
 
 /// Constructor arguments of one option, as `SandboxOptions.newXOption`
 /// receives them.
@@ -132,6 +134,22 @@ fn insn_len(code: &[u8], pc: usize) -> Result<usize> {
         }
         _ => 1,
     })
+}
+
+/// `Core.isDevMode()` or `GameServer.server`: false in a normal client.
+fn is_false_flag(v: &Arg) -> bool {
+    match v {
+        V::Static { class, name } => class == SERVER_CLASS && name == "server",
+        V::Call { class, name, .. } => class == CORE_CLASS && name == "isDevMode",
+        _ => false,
+    }
+}
+
+/// Target of the branch at `pc` with the signed 16-bit offset `raw`.
+fn jump(pc: usize, raw: u16) -> Result<usize> {
+    let target = pc as i64 + raw as i16 as i64;
+    // Only forward jumps, so a scan always ends.
+    usize::try_from(target).ok().filter(|t| *t > pc).ok_or(Error::Truncated)
 }
 
 struct Reader<'a> {
@@ -283,6 +301,15 @@ impl<'a> Reader<'a> {
                     }
                 }
                 0xc0 => {}
+                // `Core.isDevMode() || GameServer.server ? a : b` (the value
+                // count of Build 42.23's `DayLength`): take the client's side.
+                0x99 | 0x9a if stack.last().is_some_and(is_false_flag) => {
+                    pop(&mut stack);
+                    if op == 0x99 {
+                        pc = jump(pc, u16_at(pc + 1)?)?;
+                        continue;
+                    }
+                }
                 0xb1 => break,
                 _ => stack.clear(),
             }
