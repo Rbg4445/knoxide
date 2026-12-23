@@ -87,6 +87,19 @@ pub fn register_character_methods(b: &ClassBuilder) {
         chr_of(c)?.borrow_mut().vars.is_aiming = v;
         Ok(0)
     });
+    // `nullifyAiming()`: drops the aim, a toggled one included, so the next
+    // input update does not raise it again unless the key is held.
+    b.method("nullifyAiming", |c| {
+        let chr = chr_of(c)?;
+        let mut chr = chr.borrow_mut();
+        chr.vars.is_aiming = false;
+        if chr.is_player() {
+            chr.player.input.force_aim = false;
+            chr.player.is_charging = false;
+            chr.player.is_charging_lt = false;
+        }
+        Ok(0)
+    });
     // `IsoPlayer.isAttacking()`: an attack type other than NONE
     // (`IsoGameCharacter.isAttacking()` is false for the others).
     b.method("isAttacking", |c| {

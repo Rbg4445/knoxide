@@ -41,7 +41,35 @@ fn square_powered(cx: &mut Cx<'_>, square: &Value, generators: bool) -> LuaResul
     Ok(false)
 }
 
+/// An appliance with a cord: the household machines and anything holding a
+/// fridge or freezer. The original's exact rule is not documented; this
+/// covers the containers whose title shows "(Unplugged)".
+fn can_unplug(object: &pz_world::objects::IsoObject) -> bool {
+    matches!(
+        object.kind,
+        ObjectKind::Stove(_)
+            | ObjectKind::ClothingWasher(_)
+            | ObjectKind::ClothingDryer(_)
+            | ObjectKind::CombinationWasherDryer(_)
+            | ObjectKind::StackedWasherDryer(_)
+    ) || object.runtime_containers.as_ref().is_some_and(|r| {
+        r.iter().any(|c| {
+            let c = c.borrow();
+            c.is_fridge_type() || c.is_freezer()
+        })
+    })
+}
+
+fn is_unplugged(object: &Value) -> LuaResult<bool> {
+    let object = object_from_value(object).ok_or_else(super::null_pointer)?;
+    let body = object.object.try_borrow().map_err(|_| borrowed("IsoObject"))?;
+    Ok(body.unplugged)
+}
+
 fn object_powered(cx: &mut Cx<'_>, this: &Value, generators: bool) -> LuaResult<bool> {
+    if !this.is_nil() && is_unplugged(this)? {
+        return Ok(false);
+    }
     if this.is_nil() || cx.num(this, "getObjectIndex", &[])? == -1.0 {
         return Ok(false);
     }
@@ -100,6 +128,26 @@ pub(super) fn register(thread: &mut Thread) {
         Ok(c.push(on))
     });
     let class = crate::expose::expose_class(thread, ISO_OBJECT, None);
+    class.method("canUnplug", |c| {
+        let this = c.arg(0);
+        let object = object_from_value(&this).ok_or_else(super::null_pointer)?;
+        let v = can_unplug(&*object.object.try_borrow().map_err(|_| borrowed("IsoObject"))?);
+        Ok(c.push(v))
+    });
+    class.method("isUnplugged", |c| {
+        let v = is_unplugged(&c.arg(0))?;
+        Ok(c.push(v))
+    });
+    class.method("setIsUnplugged", |c| {
+        let v = crate::expose::bool_arg(c, 1);
+        let this = c.arg(0);
+        let object = object_from_value(&this).ok_or_else(super::null_pointer)?;
+        let mut body = object.object.try_borrow_mut().map_err(|_| borrowed("IsoObject"))?;
+        body.unplugged = v;
+        // Drop this tick's cached answer.
+        body.power_cache.set((None, false));
+        Ok(0)
+    });
     class.method("checkObjectPowered", |c| {
         let this = c.arg(0);
         let receiver = object_from_value(&this).ok_or_else(super::null_pointer)?;

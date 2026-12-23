@@ -33,7 +33,7 @@ fn enum_constant(class: &'static str, name: &'static str, ordinal: i32) -> Value
     ENUMS.with(|e| {
         e.borrow_mut()
             .entry((class, name))
-            .or_insert_with(|| Value::Object(Rc::new(JavaEnum { class, name, ordinal })))
+            .or_insert_with(|| Value::Object(Rc::new(JavaEnum { class, name, ordinal, label: None })))
             .clone()
     })
 }

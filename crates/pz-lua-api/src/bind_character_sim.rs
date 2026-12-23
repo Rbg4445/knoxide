@@ -2458,6 +2458,18 @@ fn register_character(
         let v = cheat.is_some_and(|n| chr.borrow().cheats.is_set(&*ctx, n));
         Ok(c.push(v))
     });
+    b.method("isInvisible", |c| {
+        let ctx = CONTEXT.with(|c| c.borrow().clone());
+        let v = chr_of(c)?.borrow().cheats.is_set(&*ctx, "INVISIBLE");
+        Ok(c.push(v))
+    });
+    b.method("isNoClip", |c| {
+        let ctx = CONTEXT.with(|c| c.borrow().clone());
+        let chr = chr_of(c)?;
+        let chr = chr.borrow();
+        let v = chr.vars.no_clip || chr.cheats.is_set(&*ctx, "NO_CLIP");
+        Ok(c.push(v))
+    });
     b.method("isGodMod", |c| {
         let ctx = CONTEXT.with(|c| c.borrow().clone());
         let v = chr_of(c)?.borrow().is_god_mod(&*ctx);
@@ -3882,6 +3894,9 @@ pub(crate) mod tests {
             assert(not player:getVariableBoolean("Flag") and player:getVariableBoolean("Nope", true))
             player:setIsAiming(true)
             assert(player:isAiming() and player:getVariableBoolean("aim"))
+            player:nullifyAiming()
+            assert(not player:isAiming() and not player:getVariableBoolean("aim"))
+            player:setIsAiming(true)
             player:setDoShove(true)
             assert(player:isDoShove() and player:getVariableBoolean("bDoShove"))
             player:reportEvent("EventX")

@@ -10,6 +10,7 @@
 pub mod bind_animals;
 pub mod bind_animal_parts;
 pub mod bind_appearance;
+pub mod bind_game_file;
 pub mod bind_game_sounds_visited;
 pub mod bind_game_window;
 pub mod bind_attached_items;
@@ -55,6 +56,7 @@ pub mod attribute_templates;
 pub mod item_picker;
 pub mod item_tooltip;
 pub mod bind_iso_enums;
+pub mod bind_jar_enums;
 pub mod bind_java_util;
 pub mod bind_misc;
 pub mod bind_misc_classes;
@@ -321,6 +323,8 @@ pub fn register_all(mgr: &mut LuaManager) {
         bind_items::on_create_data::register_from_jar(jar.as_ref());
         world_mannequins::install_item_source(mgr.fs.borrow().base.clone(), jar.as_ref());
         bind_cheat_type::register_from_jar(&mut mgr.thread, jar.as_ref());
+        bind_jar_enums::register_from_jar(&mut mgr.thread, mgr.events.clone(), jar.as_ref());
+        bind_game_file::register_from_jar(&mut mgr.thread, mgr.fs.clone(), jar.as_ref());
     }
     bind_sprites::register(&mut mgr.thread);
     bind_sprite_models::register(&mut mgr.thread, mgr.fs.clone());

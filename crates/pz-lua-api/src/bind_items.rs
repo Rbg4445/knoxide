@@ -890,6 +890,9 @@ fn register_inventory_item(thread: &mut Thread) {
         crate::bind_registry::AMMO_TYPE_CLASS,
         i.template.ammo_type.as_ref()
     ));
+    get!(b, "getWeaponReloadType", |i| crate::bind_jar_enums::reload_type_value(
+        i.template.weapon_reload_type.as_deref()
+    ));
     get!(b, "getFullType", |i| Value::from(i.get_full_type()));
     get!(b, "getCategory", |i| Value::from(i.get_category()));
     b.method("getItemType", |c| {

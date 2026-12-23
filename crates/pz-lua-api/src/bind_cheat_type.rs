@@ -29,7 +29,8 @@ pub fn read(jar: &Jar) -> Result<Vec<CheatType>, String> {
         .into_iter()
         .enumerate()
         .map(|(ordinal, name)| match ctors.iter().find(|(f, _)| *f == name).map(|(_, a)| a.as_slice()) {
-            Some([ClassValue::Str(n), ClassValue::Int(o), ClassValue::Str(tooltip)]) if *n == name && *o == ordinal as i64 => {
+            // Build 42.23 appends the capability and a flag after the tooltip.
+            Some([ClassValue::Str(n), ClassValue::Int(o), ClassValue::Str(tooltip), ..]) if *n == name && *o == ordinal as i64 => {
                 Ok(CheatType { tooltip: tooltip.clone(), name })
             }
             args => Err(format!("{name}: unexpected constructor arguments {args:?}")),

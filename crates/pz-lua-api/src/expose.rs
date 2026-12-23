@@ -445,6 +445,8 @@ pub struct JavaEnum {
     pub class: &'static str,
     pub name: &'static str,
     pub ordinal: i32,
+    /// `toString()` when the enum overrides it.
+    pub label: Option<&'static str>,
 }
 
 impl LuaObject for JavaEnum {
@@ -452,7 +454,7 @@ impl LuaObject for JavaEnum {
         self.class
     }
     fn to_lua_string(&self) -> String {
-        self.name.to_string()
+        self.label.unwrap_or(self.name).to_string()
     }
     fn as_any(&self) -> &dyn Any {
         self
@@ -473,6 +475,16 @@ pub fn expose_enum(
     fqn: &'static str,
     constants: &[&'static str],
 ) -> ClassBuilder {
+    expose_labeled_enum(thread, fqn, constants, &[])
+}
+
+/// [`expose_enum`] for an enum whose `toString()` returns `labels[ordinal]`.
+pub fn expose_labeled_enum(
+    thread: &mut Thread,
+    fqn: &'static str,
+    constants: &[&'static str],
+    labels: &[&'static str],
+) -> ClassBuilder {
     ensure_enum_base(thread);
     let b = expose_class(thread, fqn, Some("java.lang.Enum"));
     let existing = ENUMS.with(|e| e.borrow().get(fqn).cloned()).filter(|values| {
@@ -488,6 +500,7 @@ pub fn expose_enum(
                 class: fqn,
                 name: n,
                 ordinal: i as i32,
+                label: labels.get(i).copied(),
             }))
         })
         .collect());
@@ -553,7 +566,7 @@ fn ensure_enum_base(thread: &mut Thread) {
         Ok(c.push(n))
     });
     b.method("toString", |c| {
-        let n = with_this::<JavaEnum, _>(c, |e| e.name)?;
+        let n = with_this::<JavaEnum, _>(c, |e| e.label.unwrap_or(e.name))?;
         Ok(c.push(n))
     });
     b.method("ordinal", |c| {

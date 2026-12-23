@@ -238,6 +238,7 @@ pub const KEYBIND_IDS: &[(&str, &str)] = &[
     ("RACK_FIREARM", "Rack Firearm"),
     ("RELOAD_WEAPON", "ReloadWeapon"),
     ("SHARPEN_WEAPON", "SharpenWeapon"),
+    ("CHAMBER_ROUND", "ChamberRound"),
     ("MANUAL_FLOOR_ATTACK", "ManualFloorAtk"),
     ("START_VEHICLE_ENGINE", "StartVehicleEngine"),
     ("BRAKE", "Brake"),

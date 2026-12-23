@@ -129,7 +129,7 @@ fn has_relative_path(path: &str) -> bool {
 }
 
 /// `LuaManager.getLuaCacheDir()`: `<cache>/Lua`, created if missing.
-fn lua_cache_dir(fs: &GameFs) -> String {
+pub(crate) fn lua_cache_dir(fs: &GameFs) -> String {
     let dir = format!("{}{MAIN_SEPARATOR}Lua", fs.cache_dir().display());
     let _ = std::fs::create_dir(&dir);
     dir
@@ -179,7 +179,7 @@ pub(crate) fn reader_value(text: &str) -> Value {
 }
 
 /// `BufferedReader.readLine` splitting: '\n', '\r' or "\r\n".
-fn split_lines(text: &str) -> Vec<String> {
+pub(crate) fn split_lines(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
     let mut chars = text.chars().peekable();
@@ -206,6 +206,11 @@ fn split_lines(text: &str) -> Vec<String> {
 struct LuaFileWriter {
     file: RefCell<Option<std::fs::File>>,
     buf: RefCell<String>,
+}
+
+/// A `LuaFileWriter` over an open file.
+pub(crate) fn file_writer_value(file: std::fs::File) -> Value {
+    Value::Object(Rc::new(LuaFileWriter { file: RefCell::new(Some(file)), buf: RefCell::default() }))
 }
 
 impl LuaObject for LuaFileWriter {

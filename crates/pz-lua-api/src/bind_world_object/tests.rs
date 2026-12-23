@@ -560,6 +560,25 @@ fn base_object_answers_the_loot_window_fire_and_bbq_checks() {
 }
 
 #[test]
+fn only_corded_objects_can_be_unplugged_and_unplugging_cuts_their_power() {
+    let _restore = Restore::new();
+    let mut t = thread();
+    crate::world_menu_logic::register(&mut t);
+    let stove = ObjectKind::Stove(Default::default());
+    let stove = ObjectSlot::new(IsoObject::new(1, stove, None)).ref_handle();
+    let plain = ObjectSlot::new(IsoObject::new(2, ObjectKind::Object, None)).ref_handle();
+    t.globals().set_str("stove", object_value(&stove).unwrap());
+    t.globals().set_str("plain", object_value(&plain).unwrap());
+    let values = run(
+        &mut t,
+        "local before = stove:isUnplugged(); stove:setIsUnplugged(true); \
+         return stove:canUnplug(), plain:canUnplug(), before, stove:isUnplugged(), stove:checkObjectPowered()",
+    );
+    let flags: Vec<bool> = values.iter().map(|v| matches!(v, Value::Bool(true))).collect();
+    assert_eq!(flags, [true, false, false, true, false]);
+}
+
+#[test]
 fn special_tooltip_flag_is_read_and_set_through_lua() {
     let _restore = Restore::new();
     let mut t = thread();
