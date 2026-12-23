@@ -485,6 +485,37 @@ struct EngineVehicleWorld {
     chunk_grid_width: i32,
 }
 
+type ChunkVehicleLists = HashMap<(i32, i32), Vec<VehicleRef>>;
+
+thread_local! {
+    /// The loaded chunks' vehicle lists while a caller holds the world state.
+    static BORROWED_WORLD_VEHICLES: RefCell<Option<ChunkVehicleLists>> = const { RefCell::new(None) };
+}
+
+/// Lets [`VehicleWorld::chunk_vehicles`] answer while the caller keeps the
+/// world state borrowed (the population's sitting checks collide with
+/// vehicles). Dropping it returns to reading the world itself.
+pub(crate) struct BorrowedWorldVehicles(());
+
+impl BorrowedWorldVehicles {
+    pub(crate) fn install(cell: &pz_world::chunk::IsoCell) -> Self {
+        let lists = cell
+            .chunks
+            .keys()
+            .filter_map(|&(wx, wy)| Some(((wx, wy), cell_link::chunk_vehicles(cell, wx, wy)?)))
+            .collect();
+        BORROWED_WORLD_VEHICLES.with(|b| *b.borrow_mut() = Some(lists));
+        BorrowedWorldVehicles(())
+    }
+}
+
+impl Drop for BorrowedWorldVehicles {
+    fn drop(&mut self) {
+        let lists = BORROWED_WORLD_VEHICLES.with(|b| b.borrow_mut().take());
+        drop(lists);
+    }
+}
+
 impl VehicleWorld for EngineVehicleWorld {
     fn square(&self, x: i32, y: i32, z: i32) -> Option<SquareInfo> {
         let sprites = self.sprites.as_ref();
@@ -563,6 +594,11 @@ impl VehicleWorld for EngineVehicleWorld {
     }
 
     fn chunk_vehicles(&self, wx: i32, wy: i32) -> Option<Vec<VehicleRef>> {
+        if let Some(vehicles) = BORROWED_WORLD_VEHICLES.with(|b| {
+            b.borrow().as_ref().map(|chunks| chunks.get(&(wx, wy)).cloned())
+        }) {
+            return vehicles;
+        }
         with_world(|w| cell_link::chunk_vehicles(w.cell.as_ref()?, wx, wy))
     }
 

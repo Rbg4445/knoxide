@@ -2429,6 +2429,7 @@ impl IsoWorld {
             let (Some(meta), Some(cell)) = (w.meta_grid.as_ref(), w.cell.as_mut()) else {
                 return None;
             };
+            let _vehicles = crate::world_vehicles::BorrowedWorldVehicles::install(cell);
             // `isWaterSquare()`: read before the adapter takes the cell.
             let water_squares: std::collections::HashSet<(i32, i32, i32)> = cell
                 .chunks
