@@ -19,8 +19,10 @@
 //! bytes at `patch offset` replaced by the data (`fmod_codec_fsbvorbis.cpp`
 //! copies them exactly that way). Pointers are virtual addresses; the
 //! address-to-file-offset delta is found by trial and every packet is
-//! verified against its CRC, so no executable-format parsing is needed and
-//! the same code works for Mach-O (including fat binaries), PE and ELF.
+//! verified against its CRC, so the same code works for Mach-O (including
+//! fat binaries), PE and ELF. A position-independent ELF library stores its
+//! pointers as `R_X86_64_RELATIVE` relocations and leaves the table's own
+//! slots zero, so those are applied to a copy of the image first.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -74,6 +76,8 @@ impl SetupHeaders {
 
     /// Extract every verifiable setup packet from an FMOD core library image.
     pub fn from_fmod_library(lib: &[u8]) -> SetupHeaders {
+        let relocated = apply_elf_relative_relocations(lib);
+        let lib = relocated.as_deref().unwrap_or(lib);
         let magic_hits: Vec<usize> = find_all(lib, SETUP_MAGIC);
         let mut out = SetupHeaders::default();
         if magic_hits.is_empty() {
@@ -222,6 +226,57 @@ impl Entry {
         }
         None
     }
+}
+
+/// A copy of a little-endian x86-64 ELF image with its RELATIVE relocations
+/// written into the slots they target; `None` for any other file.
+fn apply_elf_relative_relocations(lib: &[u8]) -> Option<Vec<u8>> {
+    const PT_LOAD: u32 = 1;
+    const SHT_RELA: u32 = 4;
+    const EM_X86_64: u16 = 62;
+    const R_X86_64_RELATIVE: u64 = 8;
+    let u16_at = |o: usize| Some(u16::from_le_bytes(lib.get(o..o.checked_add(2)?)?.try_into().ok()?));
+    let u32_at = |o: usize| Some(u32::from_le_bytes(lib.get(o..o.checked_add(4)?)?.try_into().ok()?));
+    let u64_at = |o: usize| Some(u64::from_le_bytes(lib.get(o..o.checked_add(8)?)?.try_into().ok()?));
+    let size_at = |o: usize| usize::try_from(u64_at(o)?).ok();
+    // 64-bit, little-endian.
+    if !lib.starts_with(b"\x7fELF\x02\x01") || u16_at(18)? != EM_X86_64 {
+        return None;
+    }
+    // (virtual address, file offset, file size) of the loaded segments.
+    let mut segments = Vec::new();
+    let (phoff, phentsize, phnum) = (size_at(32)?, u16_at(54)? as usize, u16_at(56)? as usize);
+    for i in 0..phnum {
+        let p = phoff.checked_add(i * phentsize)?;
+        if u32_at(p)? == PT_LOAD {
+            segments.push((u64_at(p + 16)?, u64_at(p + 8)?, u64_at(p + 32)?));
+        }
+    }
+    let file_offset = |va: u64| {
+        segments.iter().find_map(|&(vaddr, off, len)| {
+            let d = va.checked_sub(vaddr).filter(|d| *d < len)?;
+            usize::try_from(off.checked_add(d)?).ok()
+        })
+    };
+    let mut out = lib.to_vec();
+    let (shoff, shentsize, shnum) = (size_at(40)?, u16_at(58)? as usize, u16_at(60)? as usize);
+    for i in 0..shnum {
+        let s = shoff.checked_add(i * shentsize)?;
+        if u32_at(s + 4)? != SHT_RELA {
+            continue;
+        }
+        let (start, len) = (size_at(s + 24)?, size_at(s + 32)?);
+        for r in lib.get(start..start.checked_add(len)?)?.chunks_exact(24) {
+            let word = |o: usize| u64::from_le_bytes(r[o..o + 8].try_into().unwrap());
+            if word(8) != R_X86_64_RELATIVE {
+                continue;
+            }
+            if let Some(slot) = file_offset(word(0)).and_then(|o| out.get_mut(o..o + 8)) {
+                slot.copy_from_slice(&word(16).to_le_bytes());
+            }
+        }
+    }
+    Some(out)
 }
 
 fn find_all(hay: &[u8], needle: &[u8]) -> Vec<usize> {
