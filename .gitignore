@@ -13,3 +13,5 @@
 *.java
 *.jsonl
 *.jsonl.gz
+# README screenshots taken with this engine.
+!/docs/images/*.png

@@ -1,3 +1,51 @@
+# Knoxide
+
+A Rust port of the Project Zomboid Build 42 engine, based on
+[pz-rs](https://github.com/H4ZM47/pz-rs) by H4ZM47 (MIT). The game's own Lua
+and assets run unmodified from your installed copy.
+
+![The player inside a house in Muldraugh, rendered by Knoxide](docs/images/house.png)
+
+| | |
+| --- | --- |
+| ![A fenced yard with a chicken hutch](docs/images/yard.png) | ![A street next to a storage lot](docs/images/street.png) |
+
+*Rendered by the Linux build with Build 42.23 assets. The black areas are
+unseen or still unfinished. Game art shown in the screenshots belongs to The
+Indie Stone.*
+
+> [!IMPORTANT]
+> Knoxide is an unofficial fan project. It is not affiliated with or endorsed
+> by The Indie Stone. **No game files are included**; you need your own
+> installed copy of Project Zomboid.
+
+## Where Knoxide is now
+
+This is an early development build, not a playable replacement for the game.
+
+**Goals:** Build 42 single-player playable from start to finish, and smoother
+than the original with large hordes. No performance comparison has been made
+yet. Multiplayer comes last.
+
+**Changes on top of pz-rs so far**
+
+* Build 42.23 support: a new world now starts, the player walks, and zombies
+  spawn on Linux without patches (checked headless).
+* FMOD sound banks can be decoded from the Linux FMOD library.
+* `DayLength`, cheat types, weapon reload types and several other values that
+  changed in 42.23 are read again.
+
+**Known gaps:** much of the right-click menu (doors, windows, stoves,
+generators), item repair, building, and many world systems. The full list is
+in [docs/KNOXIDE_STATUS.md](docs/KNOXIDE_STATUS.md).
+
+Crate names stay `pz-*` so upstream changes are easy to merge.
+
+---
+
+The rest of this page is the upstream README. Its results and platform notes
+describe pz-rs, not Knoxide.
+
 # pz-rs
 
 A from-scratch Rust reimplementation of the Project Zomboid (Build 42) game
